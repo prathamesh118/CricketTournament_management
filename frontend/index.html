@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Dashboard – Cricket Tournament System</title>
+  <link rel="stylesheet" href="css/style.css"/>
+</head>
+<body>
+
+<!-- ── Sidebar ── -->
+<aside class="sidebar">
+  <div class="sidebar-brand">
+    <h1>🏏 Cricket TMS</h1>
+    <span>Tournament Manager</span>
+  </div>
+  <nav>
+    <a href="index.html"       class="active"><span class="icon">🏠</span><span>Dashboard</span></a>
+    <a href="tournaments.html">               <span class="icon">🏆</span><span>Tournaments</span></a>
+    <a href="teams.html">                     <span class="icon">👕</span><span>Teams</span></a>
+    <a href="players.html">                   <span class="icon">🧑‍🤝‍🧑</span><span>Players</span></a>
+    <a href="matches.html">                   <span class="icon">⚔️</span><span>Matches</span></a>
+    <a href="venues.html">                    <span class="icon">🏟️</span><span>Venues</span></a>
+    <a href="scorecards.html">                <span class="icon">📋</span><span>Scorecards</span></a>
+    <a href="points.html">                    <span class="icon">📊</span><span>Points Table</span></a>
+    <a href="squads.html">                    <span class="icon">🗂️</span><span>Squads</span></a>
+    <a href="awards.html">                    <span class="icon">🥇</span><span>Awards</span></a>
+  </nav>
+  <div class="sidebar-footer">Cricket TMS v1.0</div>
+</aside>
+
+<!-- ── Main ── -->
+<div class="main">
+  <div class="topbar">
+    <h2>📊 Dashboard</h2>
+    <span class="topbar-right" id="dateTime"></span>
+  </div>
+  <div class="content">
+
+    <!-- Stats -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-value" id="statTournaments">—</div>
+        <div class="stat-label">🏆 Tournaments</div>
+      </div>
+      <div class="stat-card accent">
+        <div class="stat-value" id="statTeams">—</div>
+        <div class="stat-label">👕 Teams</div>
+      </div>
+      <div class="stat-card info">
+        <div class="stat-value" id="statPlayers">—</div>
+        <div class="stat-label">🧑 Players</div>
+      </div>
+      <div class="stat-card danger">
+        <div class="stat-value" id="statMatches">—</div>
+        <div class="stat-label">⚔️ Matches</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value" id="statVenues">—</div>
+        <div class="stat-label">🏟️ Venues</div>
+      </div>
+      <div class="stat-card accent">
+        <div class="stat-value" id="statAwards">—</div>
+        <div class="stat-label">🥇 Awards</div>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:22px;flex-wrap:wrap;">
+
+      <!-- Recent Tournaments -->
+      <div class="card">
+        <div class="card-title">🏆 Recent Tournaments</div>
+        <div class="table-wrapper">
+          <table>
+            <thead><tr><th>Name</th><th>Location</th><th>Status</th></tr></thead>
+            <tbody id="tblTournaments"><tr><td colspan="3" class="empty-state">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Recent Matches -->
+      <div class="card">
+        <div class="card-title">⚔️ Recent Matches</div>
+        <div class="table-wrapper">
+          <table>
+            <thead><tr><th>Match</th><th>Type</th><th>Status</th></tr></thead>
+            <tbody id="tblMatches"><tr><td colspan="3" class="empty-state">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Teams -->
+      <div class="card">
+        <div class="card-title">👕 All Teams</div>
+        <div class="table-wrapper">
+          <table>
+            <thead><tr><th>Team</th><th>Short</th><th>Coach</th></tr></thead>
+            <tbody id="tblTeams"><tr><td colspan="3" class="empty-state">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Top Players -->
+      <div class="card">
+        <div class="card-title">🧑 Players</div>
+        <div class="table-wrapper">
+          <table>
+            <thead><tr><th>Player</th><th>Team</th><th>Role</th></tr></thead>
+            <tbody id="tblPlayers"><tr><td colspan="3" class="empty-state">Loading...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="js/app.js"></script>
+<script>
+  // Live clock
+  const dtEl = document.getElementById('dateTime');
+  function tick() { dtEl.textContent = new Date().toLocaleString(); }
+  tick(); setInterval(tick, 1000);
+
+  async function loadDashboard() {
+    try {
+      const [tournaments, teams, players, matches, venues, awards] = await Promise.all([
+        apiGet('/tournaments'), apiGet('/teams'), apiGet('/players'),
+        apiGet('/matches'),     apiGet('/venues'), apiGet('/awards')
+      ]);
+
+      document.getElementById('statTournaments').textContent = tournaments.length;
+      document.getElementById('statTeams').textContent       = teams.length;
+      document.getElementById('statPlayers').textContent     = players.length;
+      document.getElementById('statMatches').textContent     = matches.length;
+      document.getElementById('statVenues').textContent      = venues.length;
+      document.getElementById('statAwards').textContent      = awards.length;
+
+      // Tournaments table
+      const tT = document.getElementById('tblTournaments');
+      tT.innerHTML = tournaments.slice(0,5).map(t =>
+        `<tr><td>${t.name}</td><td>${t.location||'—'}</td><td>${statusBadge(t.status)}</td></tr>`
+      ).join('') || `<tr><td colspan="3" class="empty-state">No tournaments yet</td></tr>`;
+
+      // Matches table
+      const tM = document.getElementById('tblMatches');
+      tM.innerHTML = matches.slice(0,5).map(m =>
+        `<tr><td>${m.team1Name||'?'} vs ${m.team2Name||'?'}</td><td>${statusBadge(m.matchType)}</td><td>${statusBadge(m.status)}</td></tr>`
+      ).join('') || `<tr><td colspan="3" class="empty-state">No matches yet</td></tr>`;
+
+      // Teams table
+      const tTm = document.getElementById('tblTeams');
+      tTm.innerHTML = teams.slice(0,6).map(t =>
+        `<tr><td>${t.name}</td><td>${t.shortName||'—'}</td><td>${t.coach||'—'}</td></tr>`
+      ).join('') || `<tr><td colspan="3" class="empty-state">No teams yet</td></tr>`;
+
+      // Players table
+      const tP = document.getElementById('tblPlayers');
+      tP.innerHTML = players.slice(0,6).map(p =>
+        `<tr><td>${p.name}</td><td>${p.teamName||'—'}</td><td>${roleBadge(p.role)}</td></tr>`
+      ).join('') || `<tr><td colspan="3" class="empty-state">No players yet</td></tr>`;
+
+    } catch (e) {
+      showToast('⚠️ Backend not reachable. Start Spring Boot first.', 'error');
+      console.error(e);
+    }
+  }
+
+  loadDashboard();
+</script>
+</body>
+</html>

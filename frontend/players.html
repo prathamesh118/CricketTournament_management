@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Players – Cricket TMS</title>
+  <link rel="stylesheet" href="css/style.css"/>
+</head>
+<body>
+<aside class="sidebar">
+  <div class="sidebar-brand"><h1>🏏 Cricket TMS</h1><span>Tournament Manager</span></div>
+  <nav>
+    <a href="index.html">       <span class="icon">🏠</span><span>Dashboard</span></a>
+    <a href="tournaments.html"> <span class="icon">🏆</span><span>Tournaments</span></a>
+    <a href="teams.html">       <span class="icon">👕</span><span>Teams</span></a>
+    <a href="players.html" class="active"><span class="icon">🧑‍🤝‍🧑</span><span>Players</span></a>
+    <a href="matches.html">     <span class="icon">⚔️</span><span>Matches</span></a>
+    <a href="venues.html">      <span class="icon">🏟️</span><span>Venues</span></a>
+    <a href="scorecards.html">  <span class="icon">📋</span><span>Scorecards</span></a>
+    <a href="points.html">      <span class="icon">📊</span><span>Points Table</span></a>
+    <a href="squads.html">      <span class="icon">🗂️</span><span>Squads</span></a>
+    <a href="awards.html">      <span class="icon">🥇</span><span>Awards</span></a>
+  </nav>
+  <div class="sidebar-footer">Cricket TMS v1.0</div>
+</aside>
+
+<div class="main">
+  <div class="topbar">
+    <h2>🧑 Players Management</h2>
+    <button class="btn btn-primary" onclick="openAddPlayer()">➕ Add Player</button>
+  </div>
+  <div class="content">
+    <div class="card">
+      <div class="card-title">🧑 All Players</div>
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr><th>#</th><th>Name</th><th>Team</th><th>Role</th><th>Batting</th><th>Bowling</th><th>Nationality</th><th>Age</th><th>Jersey</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="pTable"><tr><td colspan="10" class="empty-state">Loading...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="pModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('pModal')">&times;</button>
+    <div class="modal-title" id="pTitle">➕ Add Player</div>
+    <input type="hidden" id="pId"/>
+    <div class="form-grid">
+      <div class="form-group" style="grid-column:1/-1">
+        <label>Player Name *</label>
+        <input type="text" id="pName" placeholder="e.g. Virat Kohli"/>
+      </div>
+      <div class="form-group">
+        <label>Team</label>
+        <select id="pTeamId"></select>
+      </div>
+      <div class="form-group">
+        <label>Role *</label>
+        <select id="pRole">
+          <option value="">-- Select Role --</option>
+          <option value="BATSMAN">BATSMAN</option>
+          <option value="BOWLER">BOWLER</option>
+          <option value="ALL_ROUNDER">ALL ROUNDER</option>
+          <option value="WICKET_KEEPER">WICKET KEEPER</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Batting Style</label>
+        <select id="pBatStyle">
+          <option value="">-- Select --</option>
+          <option value="Right Handed">Right Handed</option>
+          <option value="Left Handed">Left Handed</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Bowling Style</label>
+        <input type="text" id="pBowlStyle" placeholder="e.g. Right Arm Fast"/>
+      </div>
+      <div class="form-group">
+        <label>Nationality</label>
+        <input type="text" id="pNation" placeholder="e.g. Indian"/>
+      </div>
+      <div class="form-group">
+        <label>Age</label>
+        <input type="number" id="pAge" min="15" max="60"/>
+      </div>
+      <div class="form-group">
+        <label>Jersey Number</label>
+        <input type="number" id="pJersey" min="1" max="99"/>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary"   onclick="savePlayer()">💾 Save</button>
+      <button class="btn btn-secondary" onclick="closeModal('pModal')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="js/app.js"></script>
+<script>
+  async function load() {
+    try {
+      const data = await apiGet('/players');
+      const tb = document.getElementById('pTable');
+      if (!data.length) { tb.innerHTML=`<tr><td colspan="10"><div class="empty-state"><div class="empty-icon">🧑</div>No players yet.</div></td></tr>`; return; }
+      tb.innerHTML = data.map((p,i) => `
+        <tr>
+          <td>${i+1}</td>
+          <td><strong>${p.name}</strong></td>
+          <td>${p.teamName||'—'}</td>
+          <td>${roleBadge(p.role)}</td>
+          <td>${p.battingStyle||'—'}</td>
+          <td>${p.bowlingStyle||'—'}</td>
+          <td>${p.nationality||'—'}</td>
+          <td>${p.age||'—'}</td>
+          <td>${p.jerseyNumber||'—'}</td>
+          <td>
+            <button class="btn btn-sm btn-accent" onclick="editPlayer(${p.id})">✏️ Edit</button>
+            <button class="btn btn-sm btn-danger"  onclick="delPlayer(${p.id},'${p.name}')">🗑️ Delete</button>
+          </td>
+        </tr>`).join('');
+    } catch(e){ showToast('Failed to load players','error'); }
+  }
+
+  async function openAddPlayer() {
+    ['pId','pName','pBowlStyle','pNation','pAge','pJersey'].forEach(id=>document.getElementById(id).value='');
+    document.getElementById('pRole').value='';
+    document.getElementById('pBatStyle').value='';
+    document.getElementById('pTitle').textContent='➕ Add Player';
+    await populateSelect('pTeamId','/teams','id','name');
+    openModal('pModal');
+  }
+
+  async function editPlayer(id) {
+    const p = await apiGet(`/players/${id}`);
+    await populateSelect('pTeamId','/teams','id','name');
+    document.getElementById('pId').value        = p.id;
+    document.getElementById('pName').value      = p.name;
+    document.getElementById('pTeamId').value    = p.teamId;
+    document.getElementById('pRole').value      = p.role;
+    document.getElementById('pBatStyle').value  = p.battingStyle||'';
+    document.getElementById('pBowlStyle').value = p.bowlingStyle||'';
+    document.getElementById('pNation').value    = p.nationality||'';
+    document.getElementById('pAge').value       = p.age||'';
+    document.getElementById('pJersey').value    = p.jerseyNumber||'';
+    document.getElementById('pTitle').textContent='✏️ Edit Player';
+    openModal('pModal');
+  }
+
+  async function savePlayer() {
+    const name = document.getElementById('pName').value.trim();
+    const role = document.getElementById('pRole').value;
+    if (!name){ showToast('Name required','error'); return; }
+    if (!role){ showToast('Role required','error'); return; }
+    const payload = {
+      name, role,
+      teamId:       parseInt(document.getElementById('pTeamId').value)||0,
+      battingStyle: document.getElementById('pBatStyle').value,
+      bowlingStyle: document.getElementById('pBowlStyle').value.trim(),
+      nationality:  document.getElementById('pNation').value.trim(),
+      age:          parseInt(document.getElementById('pAge').value)||0,
+      jerseyNumber: parseInt(document.getElementById('pJersey').value)||0
+    };
+    const id = document.getElementById('pId').value;
+    const res = id ? await apiPut(`/players/${id}`,payload) : await apiPost('/players',payload);
+    showToast(res.message, res.success?'success':'error');
+    if (res.success){ closeModal('pModal'); load(); }
+  }
+
+  async function delPlayer(id,name) {
+    if (!confirmDelete(`Delete player "${name}"?`)) return;
+    const res = await apiDelete(`/players/${id}`);
+    showToast(res.message, res.success?'success':'error');
+    if (res.success) load();
+  }
+
+  load();
+</script>
+</body>
+</html>

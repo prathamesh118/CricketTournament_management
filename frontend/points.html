@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Points Table – Cricket TMS</title>
+  <link rel="stylesheet" href="css/style.css"/>
+</head>
+<body>
+<aside class="sidebar">
+  <div class="sidebar-brand"><h1>🏏 Cricket TMS</h1><span>Tournament Manager</span></div>
+  <nav>
+    <a href="index.html">       <span class="icon">🏠</span><span>Dashboard</span></a>
+    <a href="tournaments.html"> <span class="icon">🏆</span><span>Tournaments</span></a>
+    <a href="teams.html">       <span class="icon">👕</span><span>Teams</span></a>
+    <a href="players.html">     <span class="icon">🧑‍🤝‍🧑</span><span>Players</span></a>
+    <a href="matches.html">     <span class="icon">⚔️</span><span>Matches</span></a>
+    <a href="venues.html">      <span class="icon">🏟️</span><span>Venues</span></a>
+    <a href="scorecards.html">  <span class="icon">📋</span><span>Scorecards</span></a>
+    <a href="points.html" class="active"><span class="icon">📊</span><span>Points Table</span></a>
+    <a href="squads.html">      <span class="icon">🗂️</span><span>Squads</span></a>
+    <a href="awards.html">      <span class="icon">🥇</span><span>Awards</span></a>
+  </nav>
+  <div class="sidebar-footer">Cricket TMS v1.0</div>
+</aside>
+
+<div class="main">
+  <div class="topbar">
+    <h2>📊 Points Table</h2>
+    <button class="btn btn-primary" onclick="openModal('ptModal')">➕ Add Entry</button>
+  </div>
+  <div class="content">
+    <div class="card">
+      <div class="card-title">📊 Points Table</div>
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr><th>#</th><th>Tournament</th><th>Team</th><th>M</th><th>W</th><th>L</th><th>T</th><th>NR</th><th>Pts</th><th>NRR</th><th>Actions</th></tr>
+          </thead>
+          <tbody id="ptTable"><tr><td colspan="11" class="empty-state">Loading...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="ptModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('ptModal')">&times;</button>
+    <div class="modal-title" id="ptTitle">➕ Add Points Entry</div>
+    <input type="hidden" id="ptId"/>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Tournament *</label>
+        <select id="ptTourn"></select>
+      </div>
+      <div class="form-group">
+        <label>Team *</label>
+        <select id="ptTeam"></select>
+      </div>
+      <div class="form-group">
+        <label>Matches Played</label>
+        <input type="number" id="ptMP" value="0" min="0"/>
+      </div>
+      <div class="form-group">
+        <label>Wins</label>
+        <input type="number" id="ptW" value="0" min="0"/>
+      </div>
+      <div class="form-group">
+        <label>Losses</label>
+        <input type="number" id="ptL" value="0" min="0"/>
+      </div>
+      <div class="form-group">
+        <label>Ties</label>
+        <input type="number" id="ptT" value="0" min="0"/>
+      </div>
+      <div class="form-group">
+        <label>No Result</label>
+        <input type="number" id="ptNR" value="0" min="0"/>
+      </div>
+      <div class="form-group">
+        <label>Points</label>
+        <input type="number" id="ptPts" value="0" min="0"/>
+      </div>
+      <div class="form-group">
+        <label>NRR</label>
+        <input type="number" id="ptNRR" value="0" step="0.001"/>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary"   onclick="savePT()">💾 Save</button>
+      <button class="btn btn-secondary" onclick="closeModal('ptModal')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="js/app.js"></script>
+<script>
+  async function load() {
+    try {
+      const data = await apiGet('/points-table');
+      const tb = document.getElementById('ptTable');
+      if (!data.length){ tb.innerHTML=`<tr><td colspan="11"><div class="empty-state"><div class="empty-icon">📊</div>No entries yet.</div></td></tr>`; return; }
+      tb.innerHTML = data.map((p,i)=>`
+        <tr>
+          <td><strong>${i+1}</strong></td>
+          <td>${p.tournamentName||'—'}</td>
+          <td><strong>${p.teamName||'—'}</strong></td>
+          <td>${p.matchesPlayed}</td>
+          <td style="color:var(--primary);font-weight:700">${p.wins}</td>
+          <td style="color:var(--danger)">${p.losses}</td>
+          <td>${p.ties}</td>
+          <td>${p.noResult}</td>
+          <td><span class="badge badge-green">${p.points}</span></td>
+          <td>${p.nrr>=0?'+':''}${p.nrr.toFixed(3)}</td>
+          <td>
+            <button class="btn btn-sm btn-accent" onclick="editPT(${p.id})">✏️ Edit</button>
+            <button class="btn btn-sm btn-danger"  onclick="delPT(${p.id})">🗑️ Delete</button>
+          </td>
+        </tr>`).join('');
+    } catch(e){ showToast('Failed to load points table','error'); }
+  }
+
+  async function openAdd() {
+    await Promise.all([
+      populateSelect('ptTourn','/tournaments','id','name'),
+      populateSelect('ptTeam', '/teams','id','name')
+    ]);
+    ['ptId','ptMP','ptW','ptL','ptT','ptNR','ptPts','ptNRR'].forEach(id=>{
+      document.getElementById(id).value = id==='ptId'?'':'0';
+    });
+    document.getElementById('ptTitle').textContent='➕ Add Points Entry';
+    openModal('ptModal');
+  }
+
+  // Override the Add button
+  document.addEventListener('DOMContentLoaded',()=>{
+    document.querySelector('.btn-primary').onclick = openAdd;
+  });
+
+  async function editPT(id) {
+    await Promise.all([
+      populateSelect('ptTourn','/tournaments','id','name'),
+      populateSelect('ptTeam', '/teams','id','name')
+    ]);
+    const p = await apiGet(`/points-table/${id}`);
+    document.getElementById('ptId').value    = p.id;
+    document.getElementById('ptTourn').value = p.tournamentId;
+    document.getElementById('ptTeam').value  = p.teamId;
+    document.getElementById('ptMP').value    = p.matchesPlayed;
+    document.getElementById('ptW').value     = p.wins;
+    document.getElementById('ptL').value     = p.losses;
+    document.getElementById('ptT').value     = p.ties;
+    document.getElementById('ptNR').value    = p.noResult;
+    document.getElementById('ptPts').value   = p.points;
+    document.getElementById('ptNRR').value   = p.nrr;
+    document.getElementById('ptTitle').textContent='✏️ Edit Points Entry';
+    openModal('ptModal');
+  }
+
+  async function savePT() {
+    const tId = parseInt(document.getElementById('ptTourn').value);
+    const tmId = parseInt(document.getElementById('ptTeam').value);
+    if (!tId||!tmId){ showToast('Tournament and Team required','error'); return; }
+    const payload = { tournamentId:tId, teamId:tmId,
+      matchesPlayed: parseInt(document.getElementById('ptMP').value)||0,
+      wins:   parseInt(document.getElementById('ptW').value)||0,
+      losses: parseInt(document.getElementById('ptL').value)||0,
+      ties:   parseInt(document.getElementById('ptT').value)||0,
+      noResult: parseInt(document.getElementById('ptNR').value)||0,
+      points: parseInt(document.getElementById('ptPts').value)||0,
+      nrr:    parseFloat(document.getElementById('ptNRR').value)||0 };
+    const id = document.getElementById('ptId').value;
+    const res = id ? await apiPut(`/points-table/${id}`,payload) : await apiPost('/points-table',payload);
+    showToast(res.message, res.success?'success':'error');
+    if (res.success){ closeModal('ptModal'); load(); }
+  }
+
+  async function delPT(id) {
+    if (!confirmDelete('Delete this points entry?')) return;
+    const res = await apiDelete(`/points-table/${id}`);
+    showToast(res.message, res.success?'success':'error');
+    if (res.success) load();
+  }
+
+  load();
+</script>
+</body>
+</html>

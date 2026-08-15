@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Scorecards – Cricket TMS</title>
+  <link rel="stylesheet" href="css/style.css"/>
+</head>
+<body>
+<aside class="sidebar">
+  <div class="sidebar-brand"><h1>🏏 Cricket TMS</h1><span>Tournament Manager</span></div>
+  <nav>
+    <a href="index.html">       <span class="icon">🏠</span><span>Dashboard</span></a>
+    <a href="tournaments.html"> <span class="icon">🏆</span><span>Tournaments</span></a>
+    <a href="teams.html">       <span class="icon">👕</span><span>Teams</span></a>
+    <a href="players.html">     <span class="icon">🧑‍🤝‍🧑</span><span>Players</span></a>
+    <a href="matches.html">     <span class="icon">⚔️</span><span>Matches</span></a>
+    <a href="venues.html">      <span class="icon">🏟️</span><span>Venues</span></a>
+    <a href="scorecards.html" class="active"><span class="icon">📋</span><span>Scorecards</span></a>
+    <a href="points.html">      <span class="icon">📊</span><span>Points Table</span></a>
+    <a href="squads.html">      <span class="icon">🗂️</span><span>Squads</span></a>
+    <a href="awards.html">      <span class="icon">🥇</span><span>Awards</span></a>
+  </nav>
+  <div class="sidebar-footer">Cricket TMS v1.0</div>
+</aside>
+
+<div class="main">
+  <div class="topbar">
+    <h2>📋 Scorecards</h2>
+    <button class="btn btn-primary" onclick="openAdd()">➕ Add Scorecard</button>
+  </div>
+  <div class="content">
+    <div class="card">
+      <div class="card-title">📋 All Scorecards</div>
+      <div class="table-wrapper">
+        <table>
+          <thead><tr><th>#</th><th>Match</th><th>Team</th><th>Runs</th><th>Wickets</th><th>Overs</th><th>Extras</th><th>Score</th><th>Actions</th></tr></thead>
+          <tbody id="scTable"><tr><td colspan="9" class="empty-state">Loading...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="scModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('scModal')">&times;</button>
+    <div class="modal-title" id="scTitle">➕ Add Scorecard</div>
+    <input type="hidden" id="scId"/>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Match *</label>
+        <select id="scMatch"></select>
+      </div>
+      <div class="form-group">
+        <label>Team *</label>
+        <select id="scTeam"></select>
+      </div>
+      <div class="form-group">
+        <label>Total Runs</label>
+        <input type="number" id="scRuns" value="0" min="0"/>
+      </div>
+      <div class="form-group">
+        <label>Total Wickets</label>
+        <input type="number" id="scWkts" value="0" min="0" max="10"/>
+      </div>
+      <div class="form-group">
+        <label>Total Overs</label>
+        <input type="number" id="scOvers" value="0" min="0" step="0.1"/>
+      </div>
+      <div class="form-group">
+        <label>Extras</label>
+        <input type="number" id="scExtras" value="0" min="0"/>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary"   onclick="saveSC()">💾 Save</button>
+      <button class="btn btn-secondary" onclick="closeModal('scModal')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="js/app.js"></script>
+<script>
+  async function buildMatchLabel(m){ return `${m.team1Name||'?'} vs ${m.team2Name||'?'} (#${m.id})`; }
+
+  async function populateMatchSelect() {
+    const sel = document.getElementById('scMatch');
+    const data = await apiGet('/matches');
+    sel.innerHTML = `<option value="">-- Select Match --</option>`;
+    data.forEach(m=>{ sel.innerHTML+=`<option value="${m.id}">${m.team1Name||'?'} vs ${m.team2Name||'?'} (#${m.id})</option>`; });
+  }
+
+  async function load() {
+    try {
+      const data = await apiGet('/scorecards');
+      const tb = document.getElementById('scTable');
+      if (!data.length){ tb.innerHTML=`<tr><td colspan="9"><div class="empty-state"><div class="empty-icon">📋</div>No scorecards yet.</div></td></tr>`; return; }
+      tb.innerHTML = data.map((s,i)=>`
+        <tr>
+          <td>${i+1}</td>
+          <td>${s.matchSummary||'—'}</td>
+          <td><strong>${s.teamName||'—'}</strong></td>
+          <td>${s.totalRuns}</td>
+          <td>${s.totalWickets}</td>
+          <td>${s.totalOvers}</td>
+          <td>${s.extras}</td>
+          <td><strong>${s.totalRuns}/${s.totalWickets} (${s.totalOvers})</strong></td>
+          <td>
+            <button class="btn btn-sm btn-accent" onclick="editSC(${s.id})">✏️ Edit</button>
+            <button class="btn btn-sm btn-danger"  onclick="delSC(${s.id})">🗑️ Delete</button>
+          </td>
+        </tr>`).join('');
+    } catch(e){ showToast('Failed to load scorecards','error'); }
+  }
+
+  async function openAdd() {
+    await Promise.all([populateMatchSelect(), populateSelect('scTeam','/teams','id','name')]);
+    document.getElementById('scId').value='';
+    ['scRuns','scWkts','scOvers','scExtras'].forEach(id=>document.getElementById(id).value='0');
+    document.getElementById('scTitle').textContent='➕ Add Scorecard';
+    openModal('scModal');
+  }
+
+  async function editSC(id) {
+    await Promise.all([populateMatchSelect(), populateSelect('scTeam','/teams','id','name')]);
+    const s = await apiGet(`/scorecards/${id}`);
+    document.getElementById('scId').value     = s.id;
+    document.getElementById('scMatch').value  = s.matchId;
+    document.getElementById('scTeam').value   = s.teamId;
+    document.getElementById('scRuns').value   = s.totalRuns;
+    document.getElementById('scWkts').value   = s.totalWickets;
+    document.getElementById('scOvers').value  = s.totalOvers;
+    document.getElementById('scExtras').value = s.extras;
+    document.getElementById('scTitle').textContent='✏️ Edit Scorecard';
+    openModal('scModal');
+  }
+
+  async function saveSC() {
+    const matchId = parseInt(document.getElementById('scMatch').value);
+    const teamId  = parseInt(document.getElementById('scTeam').value);
+    if (!matchId||!teamId){ showToast('Match and Team required','error'); return; }
+    const payload = { matchId, teamId,
+      totalRuns:    parseInt(document.getElementById('scRuns').value)||0,
+      totalWickets: parseInt(document.getElementById('scWkts').value)||0,
+      totalOvers:   parseFloat(document.getElementById('scOvers').value)||0,
+      extras:       parseInt(document.getElementById('scExtras').value)||0 };
+    const id = document.getElementById('scId').value;
+    const res = id ? await apiPut(`/scorecards/${id}`,payload) : await apiPost('/scorecards',payload);
+    showToast(res.message, res.success?'success':'error');
+    if (res.success){ closeModal('scModal'); load(); }
+  }
+
+  async function delSC(id) {
+    if (!confirmDelete('Delete this scorecard?')) return;
+    const res = await apiDelete(`/scorecards/${id}`);
+    showToast(res.message, res.success?'success':'error');
+    if (res.success) load();
+  }
+
+  load();
+</script>
+</body>
+</html>

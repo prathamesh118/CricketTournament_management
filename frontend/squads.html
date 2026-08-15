@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Squads – Cricket TMS</title>
+  <link rel="stylesheet" href="css/style.css"/>
+</head>
+<body>
+<aside class="sidebar">
+  <div class="sidebar-brand"><h1>🏏 Cricket TMS</h1><span>Tournament Manager</span></div>
+  <nav>
+    <a href="index.html">       <span class="icon">🏠</span><span>Dashboard</span></a>
+    <a href="tournaments.html"> <span class="icon">🏆</span><span>Tournaments</span></a>
+    <a href="teams.html">       <span class="icon">👕</span><span>Teams</span></a>
+    <a href="players.html">     <span class="icon">🧑‍🤝‍🧑</span><span>Players</span></a>
+    <a href="matches.html">     <span class="icon">⚔️</span><span>Matches</span></a>
+    <a href="venues.html">      <span class="icon">🏟️</span><span>Venues</span></a>
+    <a href="scorecards.html">  <span class="icon">📋</span><span>Scorecards</span></a>
+    <a href="points.html">      <span class="icon">📊</span><span>Points Table</span></a>
+    <a href="squads.html" class="active"><span class="icon">🗂️</span><span>Squads</span></a>
+    <a href="awards.html">      <span class="icon">🥇</span><span>Awards</span></a>
+  </nav>
+  <div class="sidebar-footer">Cricket TMS v1.0</div>
+</aside>
+
+<div class="main">
+  <div class="topbar">
+    <h2>🗂️ Squads Management</h2>
+    <button class="btn btn-primary" onclick="openAdd()">➕ Add to Squad</button>
+  </div>
+  <div class="content">
+    <div class="card">
+      <div class="card-title">🗂️ All Squad Entries</div>
+      <div class="table-wrapper">
+        <table>
+          <thead><tr><th>#</th><th>Tournament</th><th>Team</th><th>Player</th><th>Squad Role</th><th>Actions</th></tr></thead>
+          <tbody id="sqTable"><tr><td colspan="6" class="empty-state">Loading...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="sqModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('sqModal')">&times;</button>
+    <div class="modal-title" id="sqTitle">➕ Add to Squad</div>
+    <input type="hidden" id="sqId"/>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Tournament *</label>
+        <select id="sqTourn"></select>
+      </div>
+      <div class="form-group">
+        <label>Team *</label>
+        <select id="sqTeam"></select>
+      </div>
+      <div class="form-group">
+        <label>Player *</label>
+        <select id="sqPlayer"></select>
+      </div>
+      <div class="form-group">
+        <label>Squad Role</label>
+        <input type="text" id="sqRole" placeholder="e.g. Captain, Vice-Captain"/>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary"   onclick="saveSQ()">💾 Save</button>
+      <button class="btn btn-secondary" onclick="closeModal('sqModal')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="js/app.js"></script>
+<script>
+  async function load() {
+    try {
+      const data = await apiGet('/squads');
+      const tb = document.getElementById('sqTable');
+      if (!data.length){ tb.innerHTML=`<tr><td colspan="6"><div class="empty-state"><div class="empty-icon">🗂️</div>No squad entries yet.</div></td></tr>`; return; }
+      tb.innerHTML = data.map((s,i)=>`
+        <tr>
+          <td>${i+1}</td>
+          <td>${s.tournamentName||'—'}</td>
+          <td><strong>${s.teamName||'—'}</strong></td>
+          <td>${s.playerName||'—'}</td>
+          <td>${s.squadRole?`<span class="badge badge-blue">${s.squadRole}</span>`:'—'}</td>
+          <td>
+            <button class="btn btn-sm btn-accent" onclick="editSQ(${s.id})">✏️ Edit</button>
+            <button class="btn btn-sm btn-danger"  onclick="delSQ(${s.id})">🗑️ Delete</button>
+          </td>
+        </tr>`).join('');
+    } catch(e){ showToast('Failed to load squads','error'); }
+  }
+
+  async function openAdd() {
+    await Promise.all([
+      populateSelect('sqTourn', '/tournaments','id','name'),
+      populateSelect('sqTeam',  '/teams','id','name'),
+      populateSelect('sqPlayer','/players','id','name')
+    ]);
+    document.getElementById('sqId').value='';
+    document.getElementById('sqRole').value='';
+    document.getElementById('sqTitle').textContent='➕ Add to Squad';
+    openModal('sqModal');
+  }
+
+  async function editSQ(id) {
+    await Promise.all([
+      populateSelect('sqTourn', '/tournaments','id','name'),
+      populateSelect('sqTeam',  '/teams','id','name'),
+      populateSelect('sqPlayer','/players','id','name')
+    ]);
+    const s = await apiGet(`/squads/${id}`);
+    document.getElementById('sqId').value      = s.id;
+    document.getElementById('sqTourn').value   = s.tournamentId;
+    document.getElementById('sqTeam').value    = s.teamId;
+    document.getElementById('sqPlayer').value  = s.playerId;
+    document.getElementById('sqRole').value    = s.squadRole||'';
+    document.getElementById('sqTitle').textContent='✏️ Edit Squad Entry';
+    openModal('sqModal');
+  }
+
+  async function saveSQ() {
+    const tId = parseInt(document.getElementById('sqTourn').value);
+    const tmId= parseInt(document.getElementById('sqTeam').value);
+    const pId = parseInt(document.getElementById('sqPlayer').value);
+    if (!tId||!tmId||!pId){ showToast('Tournament, Team and Player required','error'); return; }
+    const payload = { tournamentId:tId, teamId:tmId, playerId:pId,
+      squadRole: document.getElementById('sqRole').value.trim() };
+    const id = document.getElementById('sqId').value;
+    const res = id ? await apiPut(`/squads/${id}`,payload) : await apiPost('/squads',payload);
+    showToast(res.message, res.success?'success':'error');
+    if (res.success){ closeModal('sqModal'); load(); }
+  }
+
+  async function delSQ(id) {
+    if (!confirmDelete('Remove this player from squad?')) return;
+    const res = await apiDelete(`/squads/${id}`);
+    showToast(res.message, res.success?'success':'error');
+    if (res.success) load();
+  }
+
+  load();
+</script>
+</body>
+</html>

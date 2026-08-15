@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Venues – Cricket TMS</title>
+  <link rel="stylesheet" href="css/style.css"/>
+</head>
+<body>
+<aside class="sidebar">
+  <div class="sidebar-brand"><h1>🏏 Cricket TMS</h1><span>Tournament Manager</span></div>
+  <nav>
+    <a href="index.html">       <span class="icon">🏠</span><span>Dashboard</span></a>
+    <a href="tournaments.html"> <span class="icon">🏆</span><span>Tournaments</span></a>
+    <a href="teams.html">       <span class="icon">👕</span><span>Teams</span></a>
+    <a href="players.html">     <span class="icon">🧑‍🤝‍🧑</span><span>Players</span></a>
+    <a href="matches.html">     <span class="icon">⚔️</span><span>Matches</span></a>
+    <a href="venues.html" class="active"><span class="icon">🏟️</span><span>Venues</span></a>
+    <a href="scorecards.html">  <span class="icon">📋</span><span>Scorecards</span></a>
+    <a href="points.html">      <span class="icon">📊</span><span>Points Table</span></a>
+    <a href="squads.html">      <span class="icon">🗂️</span><span>Squads</span></a>
+    <a href="awards.html">      <span class="icon">🥇</span><span>Awards</span></a>
+  </nav>
+  <div class="sidebar-footer">Cricket TMS v1.0</div>
+</aside>
+
+<div class="main">
+  <div class="topbar">
+    <h2>🏟️ Venues Management</h2>
+    <button class="btn btn-primary" onclick="openModal('vModal')">➕ Add Venue</button>
+  </div>
+  <div class="content">
+    <div class="card">
+      <div class="card-title">🏟️ All Venues</div>
+      <div class="table-wrapper">
+        <table>
+          <thead><tr><th>#</th><th>Name</th><th>City</th><th>Country</th><th>Capacity</th><th>Actions</th></tr></thead>
+          <tbody id="vTable"><tr><td colspan="6" class="empty-state">Loading...</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="vModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('vModal')">&times;</button>
+    <div class="modal-title" id="vTitle">➕ Add Venue</div>
+    <input type="hidden" id="vId"/>
+    <div class="form-grid">
+      <div class="form-group" style="grid-column:1/-1">
+        <label>Venue Name *</label>
+        <input type="text" id="vName" placeholder="e.g. Wankhede Stadium"/>
+      </div>
+      <div class="form-group">
+        <label>City</label>
+        <input type="text" id="vCity" placeholder="e.g. Mumbai"/>
+      </div>
+      <div class="form-group">
+        <label>Country</label>
+        <input type="text" id="vCountry" placeholder="e.g. India"/>
+      </div>
+      <div class="form-group">
+        <label>Capacity</label>
+        <input type="number" id="vCapacity" placeholder="e.g. 33000" min="0"/>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary"   onclick="saveVenue()">💾 Save</button>
+      <button class="btn btn-secondary" onclick="closeModal('vModal')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="js/app.js"></script>
+<script>
+  async function load() {
+    try {
+      const data = await apiGet('/venues');
+      const tb = document.getElementById('vTable');
+      if (!data.length){ tb.innerHTML=`<tr><td colspan="6"><div class="empty-state"><div class="empty-icon">🏟️</div>No venues yet.</div></td></tr>`; return; }
+      tb.innerHTML = data.map((v,i)=>`
+        <tr>
+          <td>${i+1}</td>
+          <td><strong>${v.name}</strong></td>
+          <td>${v.city||'—'}</td>
+          <td>${v.country||'—'}</td>
+          <td>${v.capacity?v.capacity.toLocaleString():'—'}</td>
+          <td>
+            <button class="btn btn-sm btn-accent" onclick="editVenue(${v.id})">✏️ Edit</button>
+            <button class="btn btn-sm btn-danger"  onclick="delVenue(${v.id},'${v.name}')">🗑️ Delete</button>
+          </td>
+        </tr>`).join('');
+    } catch(e){ showToast('Failed to load venues','error'); }
+  }
+
+  async function editVenue(id) {
+    const v = await apiGet(`/venues/${id}`);
+    document.getElementById('vId').value       = v.id;
+    document.getElementById('vName').value     = v.name;
+    document.getElementById('vCity').value     = v.city||'';
+    document.getElementById('vCountry').value  = v.country||'';
+    document.getElementById('vCapacity').value = v.capacity||'';
+    document.getElementById('vTitle').textContent='✏️ Edit Venue';
+    openModal('vModal');
+  }
+
+  async function saveVenue() {
+    const name = document.getElementById('vName').value.trim();
+    if (!name){ showToast('Venue name required','error'); return; }
+    const payload = { name, city: document.getElementById('vCity').value.trim(),
+      country: document.getElementById('vCountry').value.trim(),
+      capacity: parseInt(document.getElementById('vCapacity').value)||0 };
+    const id = document.getElementById('vId').value;
+    const res = id ? await apiPut(`/venues/${id}`,payload) : await apiPost('/venues',payload);
+    showToast(res.message, res.success?'success':'error');
+    if (res.success){ closeModal('vModal'); load(); }
+  }
+
+  async function delVenue(id,name) {
+    if (!confirmDelete(`Delete "${name}"?`)) return;
+    const res = await apiDelete(`/venues/${id}`);
+    showToast(res.message, res.success?'success':'error');
+    if (res.success) load();
+  }
+
+  load();
+</script>
+</body>
+</html>

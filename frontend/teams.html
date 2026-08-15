@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Teams – Cricket TMS</title>
+  <link rel="stylesheet" href="css/style.css"/>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="sidebar-brand"><h1>🏏 Cricket TMS</h1><span>Tournament Manager</span></div>
+  <nav>
+    <a href="index.html">       <span class="icon">🏠</span><span>Dashboard</span></a>
+    <a href="tournaments.html"> <span class="icon">🏆</span><span>Tournaments</span></a>
+    <a href="teams.html" class="active"><span class="icon">👕</span><span>Teams</span></a>
+    <a href="players.html">     <span class="icon">🧑‍🤝‍🧑</span><span>Players</span></a>
+    <a href="matches.html">     <span class="icon">⚔️</span><span>Matches</span></a>
+    <a href="venues.html">      <span class="icon">🏟️</span><span>Venues</span></a>
+    <a href="scorecards.html">  <span class="icon">📋</span><span>Scorecards</span></a>
+    <a href="points.html">      <span class="icon">📊</span><span>Points Table</span></a>
+    <a href="squads.html">      <span class="icon">🗂️</span><span>Squads</span></a>
+    <a href="awards.html">      <span class="icon">🥇</span><span>Awards</span></a>
+  </nav>
+  <div class="sidebar-footer">Cricket TMS v1.0</div>
+</aside>
+
+<div class="main">
+  <div class="topbar">
+    <h2>👕 Teams Management</h2>
+    <button class="btn btn-primary" onclick="openModal('teamModal')">➕ Add Team</button>
+  </div>
+  <div class="content">
+    <div class="card">
+      <div class="card-title">👕 All Teams</div>
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th><th>Name</th><th>Short</th><th>Coach</th><th>Home Ground</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="teamsTable">
+            <tr><td colspan="6" class="empty-state">Loading...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Add / Edit Modal -->
+<div class="modal-overlay" id="teamModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('teamModal')">&times;</button>
+    <div class="modal-title" id="modalTitle">➕ Add New Team</div>
+    <input type="hidden" id="teamId"/>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Team Name *</label>
+        <input type="text" id="teamName" placeholder="e.g. Mumbai Indians"/>
+      </div>
+      <div class="form-group">
+        <label>Short Name</label>
+        <input type="text" id="teamShortName" placeholder="e.g. MI" maxlength="10"/>
+      </div>
+      <div class="form-group">
+        <label>Coach</label>
+        <input type="text" id="teamCoach" placeholder="e.g. Mark Boucher"/>
+      </div>
+      <div class="form-group">
+        <label>Home Ground</label>
+        <input type="text" id="teamHomeGround" placeholder="e.g. Wankhede Stadium"/>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-primary"   onclick="saveTeam()">💾 Save Team</button>
+      <button class="btn btn-secondary" onclick="closeModal('teamModal')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+<script src="js/app.js"></script>
+<script>
+  async function loadTeams() {
+    try {
+      const data = await apiGet('/teams');
+      const tbody = document.getElementById('teamsTable');
+      if (!data.length) {
+        tbody.innerHTML = `<tr><td colspan="6"><div class="empty-state"><div class="empty-icon">👕</div>No teams yet. Add one!</div></td></tr>`;
+        return;
+      }
+      tbody.innerHTML = data.map((t, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td><strong>${t.name}</strong></td>
+          <td><span class="badge badge-blue">${t.shortName || '—'}</span></td>
+          <td>${t.coach || '—'}</td>
+          <td>${t.homeGround || '—'}</td>
+          <td>
+            <button class="btn btn-sm btn-accent"  onclick="editTeam(${t.id})">✏️ Edit</button>
+            <button class="btn btn-sm btn-danger"   onclick="deleteTeam(${t.id},'${t.name}')">🗑️ Delete</button>
+          </td>
+        </tr>`).join('');
+    } catch (e) { showToast('Failed to load teams', 'error'); }
+  }
+
+  function resetForm() {
+    ['teamId','teamName','teamShortName','teamCoach','teamHomeGround'].forEach(id => {
+      document.getElementById(id).value = '';
+    });
+    document.getElementById('modalTitle').textContent = '➕ Add New Team';
+  }
+
+  function openAddModal() { resetForm(); openModal('teamModal'); }
+
+  async function editTeam(id) {
+    try {
+      const t = await apiGet(`/teams/${id}`);
+      document.getElementById('teamId').value        = t.id;
+      document.getElementById('teamName').value      = t.name;
+      document.getElementById('teamShortName').value = t.shortName || '';
+      document.getElementById('teamCoach').value     = t.coach || '';
+      document.getElementById('teamHomeGround').value= t.homeGround || '';
+      document.getElementById('modalTitle').textContent = '✏️ Edit Team';
+      openModal('teamModal');
+    } catch (e) { showToast('Failed to load team', 'error'); }
+  }
+
+  async function saveTeam() {
+    const name = document.getElementById('teamName').value.trim();
+    if (!name) { showToast('Team name is required', 'error'); return; }
+
+    const payload = {
+      name,
+      shortName:  document.getElementById('teamShortName').value.trim(),
+      coach:      document.getElementById('teamCoach').value.trim(),
+      homeGround: document.getElementById('teamHomeGround').value.trim()
+    };
+
+    const id = document.getElementById('teamId').value;
+    try {
+      const res = id
+        ? await apiPut(`/teams/${id}`, payload)
+        : await apiPost('/teams', payload);
+
+      if (res.success) {
+        showToast(res.message, 'success');
+        closeModal('teamModal');
+        loadTeams();
+      } else {
+        showToast(res.message, 'error');
+      }
+    } catch (e) { showToast('Save failed', 'error'); }
+  }
+
+  async function deleteTeam(id, name) {
+    if (!confirmDelete(`Delete team "${name}"?`)) return;
+    try {
+      const res = await apiDelete(`/teams/${id}`);
+      showToast(res.message, res.success ? 'success' : 'error');
+      if (res.success) loadTeams();
+    } catch (e) { showToast('Delete failed', 'error'); }
+  }
+
+  // Wire up Add button
+  document.querySelector('.btn-primary.topbar button') ;
+  document.addEventListener('DOMContentLoaded', loadTeams);
+  loadTeams();
+</script>
+</body>
+</html>
